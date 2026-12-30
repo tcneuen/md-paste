@@ -15,6 +15,10 @@ nothing leaves your machine.
 If the clipboard already holds rich text, it is pasted unchanged. After
 converting, the original Markdown stays available as the plain-text version.
 
+To check the formatting first, right-click the tray icon and choose **Preview**.
+Paste or edit Markdown on the left and see what will be pasted on the right. The
+app you paste into may still apply its own fonts and spacing.
+
 Right-click the tray icon to convert without pasting, start at login, turn
 notifications on or off, open the settings, or quit.
 
@@ -33,7 +37,10 @@ md-paste after editing.
 
 - Windows does not let a normal app send keystrokes to one running as
   administrator. Press Ctrl+V yourself there.
-- Images are included only when they have a web address.
+- Images are included only when they have a web address. The preview, like the app
+  you paste into, downloads them from there.
+- The preview needs the WebView2 Runtime, which Windows 11 and up-to-date Windows
+  10 already include.
 - Blank lines become real empty lines, because Teams and Outlook ignore
   paragraph spacing.
 - Single line breaks are kept, so hard-wrapped Markdown keeps its wrapping.

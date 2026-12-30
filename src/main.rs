@@ -4,6 +4,8 @@ mod clipboard;
 mod config;
 mod icon;
 mod platform;
+#[cfg(windows)]
+mod preview;
 mod render;
 
 use arboard::Clipboard;
@@ -16,6 +18,8 @@ use tray_icon::{
     menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     TrayIcon, TrayIconBuilder,
 };
+#[cfg(windows)]
+use winit::event_loop::EventLoopProxy;
 use winit::{
     application::ApplicationHandler,
     event::{StartCause, WindowEvent},
@@ -26,11 +30,15 @@ use winit::{
 enum UserEvent {
     Hotkey,
     Menu(MenuEvent),
+    #[cfg(windows)]
+    PreviewInput(String),
 }
 
 struct Tray {
     icon: TrayIcon,
     convert: MenuItem,
+    #[cfg(windows)]
+    preview: MenuItem,
     startup: CheckMenuItem,
     notifications: CheckMenuItem,
     settings: MenuItem,
@@ -38,6 +46,10 @@ struct Tray {
 }
 
 struct App {
+    #[cfg(windows)]
+    proxy: EventLoopProxy<UserEvent>,
+    #[cfg(windows)]
+    preview: Option<preview::Preview>,
     config: Config,
     clipboard: Option<Clipboard>,
     auto_launch: Option<AutoLaunch>,
@@ -49,6 +61,8 @@ struct App {
 impl App {
     fn create_tray(&self) -> Result<Tray, Box<dyn std::error::Error>> {
         let convert = MenuItem::new("Convert clipboard (then press Ctrl+V)", true, None);
+        #[cfg(windows)]
+        let preview = MenuItem::new("Preview…", true, None);
         let enabled = self
             .auto_launch
             .as_ref()
@@ -61,6 +75,8 @@ impl App {
         let quit = MenuItem::new("Quit", true, None);
         let menu = Menu::with_items(&[
             &convert,
+            #[cfg(windows)]
+            &preview,
             &PredefinedMenuItem::separator(),
             &startup,
             &notifications,
@@ -79,6 +95,8 @@ impl App {
         Ok(Tray {
             icon,
             convert,
+            #[cfg(windows)]
+            preview,
             startup,
             notifications,
             settings,
@@ -132,6 +150,22 @@ impl App {
         }
     }
 
+    #[cfg(windows)]
+    fn open_preview(&mut self, event_loop: &ActiveEventLoop) {
+        if let Some(preview) = &self.preview {
+            return preview.bring_to_front();
+        }
+        let proxy = self.proxy.clone();
+        match preview::Preview::open(event_loop, move |markdown| {
+            let _ = proxy.send_event(UserEvent::PreviewInput(markdown));
+        }) {
+            Ok(preview) => self.preview = Some(preview),
+            Err(e) => platform::alert(&format!(
+                "Could not open the preview: {e}\n\nIt needs the Microsoft Edge WebView2 Runtime."
+            )),
+        }
+    }
+
     fn toggle_notifications(&mut self) {
         self.config.notifications = !self.config.notifications;
         if let Some(tray) = &self.tray {
@@ -181,14 +215,38 @@ impl ApplicationHandler<UserEvent> for App {
 
     fn resumed(&mut self, _: &ActiveEventLoop) {}
 
+    #[cfg(not(windows))]
     fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
+
+    #[cfg(windows)]
+    fn window_event(&mut self, _: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let Some(preview) = self.preview.as_ref().filter(|p| p.id() == id) else {
+            return;
+        };
+        match event {
+            WindowEvent::CloseRequested => self.preview = None,
+            WindowEvent::Focused(true) => preview.focus(),
+            _ => {}
+        }
+    }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
         let event = match event {
             UserEvent::Hotkey => return self.run(self.config.auto_paste),
             UserEvent::Menu(event) => event,
+            #[cfg(windows)]
+            UserEvent::PreviewInput(markdown) => {
+                if let Some(preview) = &self.preview {
+                    preview.show(&markdown);
+                }
+                return;
+            }
         };
         let Some(tray) = &self.tray else { return };
+        #[cfg(windows)]
+        if event.id == *tray.preview.id() {
+            return self.open_preview(event_loop);
+        }
         if event.id == *tray.convert.id() {
             // The menu took focus from the target window, so only convert.
             self.run(false);
@@ -245,6 +303,10 @@ fn main() {
     })));
 
     let mut app = App {
+        #[cfg(windows)]
+        proxy: event_loop.create_proxy(),
+        #[cfg(windows)]
+        preview: None,
         config: config::load(),
         clipboard: None,
         auto_launch: auto_launch(),
