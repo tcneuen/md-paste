@@ -39,7 +39,7 @@ mod tests {
         assert_eq!(convert(&mut c), Ok(Outcome::Converted));
         let html = c.get().html().unwrap();
         assert!(
-            html.contains("<h1>Hé 👋</h1><ul><li><strong>a</strong></li></ul>"),
+            html.contains("Hé 👋</h1>") && html.contains("<li><strong>a</strong></li>"),
             "{html}"
         );
         assert_eq!(

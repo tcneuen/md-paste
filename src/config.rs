@@ -13,12 +13,16 @@ hotkey = Ctrl+Alt+V
 
 # false = only convert; press Ctrl+V yourself afterwards.
 auto_paste = true
+
+# Show a notification after each paste. Also in the tray menu.
+notifications = true
 ";
 
 #[derive(Debug, PartialEq)]
 pub struct Config {
     pub hotkey: String,
     pub auto_paste: bool,
+    pub notifications: bool,
 }
 
 pub fn path() -> Option<PathBuf> {
@@ -29,6 +33,7 @@ pub fn parse(text: &str) -> Config {
     let mut config = Config {
         hotkey: DEFAULT_HOTKEY.to_string(),
         auto_paste: true,
+        notifications: true,
     };
     for line in text.trim_start_matches('\u{feff}').lines() {
         let line = line.trim();
@@ -40,6 +45,7 @@ pub fn parse(text: &str) -> Config {
             match key.trim() {
                 "hotkey" if !value.is_empty() => config.hotkey = value.to_string(),
                 "auto_paste" => config.auto_paste = !value.eq_ignore_ascii_case("false"),
+                "notifications" => config.notifications = !value.eq_ignore_ascii_case("false"),
                 _ => {}
             }
         }
@@ -61,6 +67,32 @@ pub fn load() -> Config {
     parse(&std::fs::read_to_string(&path).unwrap_or_default())
 }
 
+/// Sets one key, keeping every other line as the user wrote it.
+fn with_value(text: &str, key: &str, value: &str) -> String {
+    let new_line = format!("{key} = {value}");
+    let mut found = false;
+    let mut lines: Vec<String> = text
+        .lines()
+        .map(|line| match line.split_once('=') {
+            Some((k, _)) if k.trim() == key => {
+                found = true;
+                new_line.clone()
+            }
+            _ => line.to_string(),
+        })
+        .collect();
+    if !found {
+        lines.push(new_line);
+    }
+    lines.join("\n") + "\n"
+}
+
+pub fn save_notifications(on: bool) -> std::io::Result<()> {
+    let path = path().ok_or(std::io::ErrorKind::NotFound)?;
+    let text = std::fs::read_to_string(&path)?;
+    std::fs::write(&path, with_value(&text, "notifications", &on.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -76,6 +108,19 @@ mod tests {
             parse("\u{feff}# hotkey = X\r\nhotkey = Ctrl+Shift+F9\r\nauto_paste = False\r\njunk");
         assert_eq!(c.hotkey, "Ctrl+Shift+F9");
         assert!(!c.auto_paste);
+    }
+
+    #[test]
+    fn saving_keeps_other_lines() {
+        let old = "# note\nhotkey = Ctrl+Shift+F9\n";
+        let off = with_value(old, "notifications", "false");
+        assert_eq!(off, format!("{old}notifications = false\n"));
+        assert!(!parse(&off).notifications);
+        assert_eq!(
+            with_value(&off, "notifications", "true"),
+            format!("{old}notifications = true\n")
+        );
+        assert!(parse(old).notifications);
     }
 
     #[test]

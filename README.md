@@ -15,8 +15,8 @@ nothing leaves your machine.
 If the clipboard already holds rich text, it is pasted unchanged. After
 converting, the original Markdown stays available as the plain-text version.
 
-Right-click the tray icon to convert without pasting, start at login, open the
-settings, or quit.
+Right-click the tray icon to convert without pasting, start at login, turn
+notifications on or off, open the settings, or quit.
 
 ## Settings
 
@@ -27,12 +27,15 @@ md-paste after editing.
 |---|---|---|
 | `hotkey` | `Ctrl+Alt+V` | Global shortcut. This overrides Paste Special in Word and Excel. |
 | `auto_paste` | `true` | `false` converts only; press Ctrl+V yourself. |
+| `notifications` | `true` | Show a notification after each paste. |
 
 ## Known limits
 
 - Windows does not let a normal app send keystrokes to one running as
   administrator. Press Ctrl+V yourself there.
 - Images are included only when they have a web address.
+- Blank lines become real empty lines, because Teams and Outlook ignore
+  paragraph spacing.
 - Single line breaks are kept, so hard-wrapped Markdown keeps its wrapping.
 - macOS and Linux: the code is structured for them, but the app only converts
   there; automatic paste is not implemented.

@@ -1,6 +1,6 @@
 [package]
 name = "md-paste"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 description = "Tray app that pastes clipboard Markdown as rich text"
 
@@ -16,6 +16,8 @@ winit = "0.30"
 tray-icon = { version = "0.29", default-features = false, features = ["ksni"] }
 
 [target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications"] }
+windows-registry = "0.6"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security",

@@ -5,6 +5,10 @@ use pulldown_cmark::{Alignment, CodeBlockKind, Event, Options, Parser, Tag, TagE
 
 const MONO: &str = "font-family:Consolas,'Courier New',monospace";
 const CELL: &str = "border:1px solid #bfbfbf;padding:4px 8px";
+/// Editors disagree on default block margins (Teams and Outlook often use none),
+/// so margins are zeroed and gaps are written as real empty paragraphs.
+const NO_MARGIN: &str = "margin-top:0;margin-bottom:0";
+const SPACER: &str = "<p style=\"margin-top:0;margin-bottom:0\">&nbsp;</p>";
 /// Raw HTML tags that are let through; anything else is shown as text.
 const ALLOWED_TAGS: [&str; 8] = ["br", "u", "b", "i", "sub", "sup", "strong", "em"];
 
@@ -43,6 +47,25 @@ fn raw_html(s: &str) -> String {
     }
 }
 
+/// Whether a blank line sits just before `start`. Quote markers count as blank.
+fn blank_line_before(markdown: &str, start: usize) -> bool {
+    markdown[..start]
+        .chars()
+        .rev()
+        .take_while(|c| c.is_whitespace() || *c == '>')
+        .filter(|c| *c == '\n')
+        .count()
+        >= 2
+}
+
+/// The previous sibling block inside a container (document, quote, list item).
+#[derive(Clone, Copy, PartialEq)]
+enum Previous {
+    Nothing,
+    Heading,
+    Block,
+}
+
 pub fn to_html(markdown: &str) -> String {
     let options =
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
@@ -55,7 +78,43 @@ pub fn to_html(markdown: &str) -> String {
     // URL and alt text of the image being read.
     let mut image: Option<(String, String)> = None;
 
-    for event in Parser::new_ext(markdown, options) {
+    // One entry per open container, innermost last.
+    let mut siblings = vec![Previous::Nothing];
+
+    for (event, range) in Parser::new_ext(markdown, options).into_offset_iter() {
+        let block = match &event {
+            Event::Start(Tag::Heading { .. }) => Some(Previous::Heading),
+            Event::Start(
+                Tag::Paragraph
+                | Tag::BlockQuote(_)
+                | Tag::CodeBlock(_)
+                | Tag::List(_)
+                | Tag::Table(_)
+                | Tag::HtmlBlock,
+            )
+            | Event::Rule => Some(Previous::Block),
+            _ => None,
+        };
+        if let (Some(block), Some(previous)) = (block, siblings.last_mut()) {
+            // A heading always gets a gap above and never one below.
+            let gap = match *previous {
+                Previous::Nothing | Previous::Heading => false,
+                Previous::Block => {
+                    block == Previous::Heading || blank_line_before(markdown, range.start)
+                }
+            };
+            if gap {
+                out.push_str(SPACER);
+            }
+            *previous = block;
+        }
+        match &event {
+            Event::Start(Tag::BlockQuote(_) | Tag::Item) => siblings.push(Previous::Nothing),
+            Event::End(TagEnd::BlockQuote(_) | TagEnd::Item) => {
+                siblings.pop();
+            }
+            _ => {}
+        }
         if let Some((_, alt)) = image.as_mut() {
             match &event {
                 Event::Text(t) | Event::Code(t) => {
@@ -78,11 +137,11 @@ pub fn to_html(markdown: &str) -> String {
             Event::Rule => out.push_str("<hr>"),
             Event::TaskListMarker(done) => out.push_str(if done { "☑ " } else { "☐ " }),
             Event::Start(tag) => match tag {
-                Tag::Paragraph => out.push_str("<p>"),
-                Tag::Heading { level, .. } => out.push_str(&format!("<{level}>")),
-                Tag::BlockQuote(_) => out.push_str(
-                    "<blockquote style=\"border-left:3px solid #c8c8c8;margin-left:0;padding-left:12px;color:#555555\">",
-                ),
+                Tag::Paragraph => out.push_str(&format!("<p style=\"{NO_MARGIN}\">")),
+                Tag::Heading { level, .. } => out.push_str(&format!("<{level} style=\"{NO_MARGIN}\">")),
+                Tag::BlockQuote(_) => out.push_str(&format!(
+                    "<blockquote style=\"{NO_MARGIN};border-left:3px solid #c8c8c8;margin-left:0;padding-left:12px;color:#555555\">",
+                )),
                 Tag::CodeBlock(kind) => {
                     let lang = match &kind {
                         CodeBlockKind::Fenced(l) => l.split_whitespace().next().unwrap_or(""),
@@ -94,12 +153,12 @@ pub fn to_html(markdown: &str) -> String {
                         format!(" class=\"language-{}\"", escape(lang))
                     };
                     out.push_str(&format!(
-                        "<pre style=\"{MONO};background-color:#f2f2f2;padding:8px\"><code{class} style=\"{MONO}\">"
+                        "<pre style=\"{NO_MARGIN};{MONO};background-color:#f2f2f2;padding:8px\"><code{class} style=\"{MONO}\">"
                     ));
                 }
-                Tag::List(None) => out.push_str("<ul>"),
-                Tag::List(Some(1)) => out.push_str("<ol>"),
-                Tag::List(Some(n)) => out.push_str(&format!("<ol start=\"{n}\">")),
+                Tag::List(None) => out.push_str(&format!("<ul style=\"{NO_MARGIN}\">")),
+                Tag::List(Some(1)) => out.push_str(&format!("<ol style=\"{NO_MARGIN}\">")),
+                Tag::List(Some(n)) => out.push_str(&format!("<ol start=\"{n}\" style=\"{NO_MARGIN}\">")),
                 Tag::Item => out.push_str("<li>"),
                 Tag::Table(a) => {
                     alignments = a;
@@ -224,7 +283,47 @@ pub fn is_already_rich(html: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::to_html as styled;
     use super::*;
+
+    /// Drops the margin styling so tests read as plain structure.
+    fn to_html(markdown: &str) -> String {
+        styled(markdown).replace(&format!(" style=\"{NO_MARGIN}\""), "")
+    }
+
+    const GAP: &str = "<p>&nbsp;</p>";
+
+    #[test]
+    fn blank_lines_become_gaps() {
+        assert_eq!(
+            to_html("a\n\nb\n\n\n\nc"),
+            format!("<p>a</p>{GAP}<p>b</p>{GAP}<p>c</p>")
+        );
+        assert_eq!(to_html("a\r\n\r\nb"), format!("<p>a</p>{GAP}<p>b</p>"));
+        assert_eq!(to_html("a\n- b"), "<p>a</p><ul><li>b</li></ul>");
+        assert_eq!(
+            to_html("a\n\n- b\n\nc"),
+            format!("<p>a</p>{GAP}<ul><li>b</li></ul>{GAP}<p>c</p>")
+        );
+        assert_eq!(to_html("\n\na\n\n"), "<p>a</p>");
+    }
+
+    #[test]
+    fn headings_have_a_gap_above_only() {
+        assert_eq!(
+            to_html("# T\n\na\n## U\nb"),
+            format!("<h1>T</h1><p>a</p>{GAP}<h2>U</h2><p>b</p>")
+        );
+    }
+
+    #[test]
+    fn gaps_inside_quotes_and_list_items() {
+        assert!(to_html("> a\n>\n> b").contains(&format!("<p>a</p>{GAP}<p>b</p>")));
+        assert_eq!(
+            to_html("- a\n\n  b\n\n- c"),
+            format!("<ul><li><p>a</p>{GAP}<p>b</p></li><li><p>c</p></li></ul>")
+        );
+    }
 
     #[test]
     fn inline_formatting() {
