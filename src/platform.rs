@@ -15,6 +15,36 @@ mod imp {
         },
     };
 
+    use windows::{
+        core::{h, Result as WinResult, HSTRING},
+        Data::Xml::Dom::XmlDocument,
+        UI::Notifications::{ToastNotification, ToastNotificationManager},
+    };
+
+    const APP_ID: &str = "md-paste";
+
+    /// Shows a silent notification that replaces the previous one.
+    pub fn notify(message: &str) -> WinResult<()> {
+        // Windows only shows notifications from apps it has a name for.
+        windows_registry::CURRENT_USER
+            .create(format!("SOFTWARE\\Classes\\AppUserModelId\\{APP_ID}"))?
+            .set_string("DisplayName", "md-paste")?;
+        let message = message.replace('&', "&amp;").replace('<', "&lt;");
+        let xml = XmlDocument::new()?;
+        xml.LoadXml(&HSTRING::from(format!(
+            "<toast><visual><binding template=\"ToastGeneric\"><text>{message}</text>\
+             </binding></visual><audio silent=\"true\"/></toast>"
+        )))?;
+        let toast = ToastNotification::CreateToastNotification(&xml)?;
+        toast.SetTag(h!("status"))?;
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))?.Show(&toast)
+    }
+
+    #[test]
+    fn notification_is_accepted_by_windows() {
+        notify("Pasted <as> rich & text").unwrap();
+    }
+
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(Some(0)).collect()
     }
@@ -106,6 +136,10 @@ mod imp {
 mod imp {
     pub fn paste() -> Result<(), String> {
         Err("Converted. Press paste to insert it".to_string())
+    }
+
+    pub fn notify(_: &str) -> Result<(), String> {
+        Ok(())
     }
 
     pub fn alert(message: &str) {

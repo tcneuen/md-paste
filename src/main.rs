@@ -8,6 +8,7 @@ mod render;
 
 use arboard::Clipboard;
 use auto_launch::{AutoLaunch, AutoLaunchBuilder};
+use clipboard::Outcome;
 use config::Config;
 use global_hotkey::{hotkey::HotKey, GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use std::sync::Arc;
@@ -31,6 +32,7 @@ struct Tray {
     icon: TrayIcon,
     convert: MenuItem,
     startup: CheckMenuItem,
+    notifications: CheckMenuItem,
     settings: MenuItem,
     quit: MenuItem,
 }
@@ -53,12 +55,15 @@ impl App {
             .is_some_and(|a| a.is_enabled().unwrap_or(false));
         let startup =
             CheckMenuItem::new("Start at login", self.auto_launch.is_some(), enabled, None);
+        let notifications =
+            CheckMenuItem::new("Show notifications", true, self.config.notifications, None);
         let settings = MenuItem::new("Settings…", true, None);
         let quit = MenuItem::new("Quit", true, None);
         let menu = Menu::with_items(&[
             &convert,
             &PredefinedMenuItem::separator(),
             &startup,
+            &notifications,
             &settings,
             &PredefinedMenuItem::separator(),
             &quit,
@@ -75,6 +80,7 @@ impl App {
             icon,
             convert,
             startup,
+            notifications,
             settings,
             quit,
         })
@@ -101,11 +107,17 @@ impl App {
             Some(c) => clipboard::convert(c),
             None => Err("The clipboard is not available".to_string()),
         }
-        .and_then(|_| if paste { platform::paste() } else { Ok(()) });
+        .and_then(|outcome| {
+            if paste {
+                platform::paste()?;
+            }
+            Ok(outcome)
+        });
 
         let status = match &result {
-            Ok(()) if paste => "Pasted as rich text",
-            Ok(()) => "Ready. Press Ctrl+V to paste",
+            Ok(Outcome::Converted) if paste => "Converted and pasted as rich text",
+            Ok(Outcome::AlreadyRich) if paste => "Pasted. It was already rich text",
+            Ok(_) => "Ready. Press Ctrl+V to paste",
             Err(message) => {
                 platform::beep();
                 message
@@ -113,6 +125,20 @@ impl App {
         };
         if let Some(tray) = &self.tray {
             let _ = tray.icon.set_tooltip(Some(format!("md-paste: {status}")));
+        }
+        if self.config.notifications {
+            // Best effort: the tooltip already carries the same status.
+            let _ = platform::notify(status);
+        }
+    }
+
+    fn toggle_notifications(&mut self) {
+        self.config.notifications = !self.config.notifications;
+        if let Some(tray) = &self.tray {
+            tray.notifications.set_checked(self.config.notifications);
+        }
+        if let Err(e) = config::save_notifications(self.config.notifications) {
+            platform::alert(&format!("Could not save the notification setting: {e}"));
         }
     }
 
@@ -168,6 +194,8 @@ impl ApplicationHandler<UserEvent> for App {
             self.run(false);
         } else if event.id == *tray.startup.id() {
             self.toggle_startup();
+        } else if event.id == *tray.notifications.id() {
+            self.toggle_notifications();
         } else if event.id == *tray.settings.id() {
             if let Some(path) = config::path() {
                 if let Err(e) = platform::open(&path) {
