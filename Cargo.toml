@@ -1,6 +1,6 @@
 [package]
 name = "md-paste"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Tray app that pastes clipboard Markdown as rich text"
 
@@ -28,6 +28,9 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = "s"

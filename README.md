@@ -6,8 +6,9 @@ nothing leaves your machine.
 
 ## Use
 
-1. Download `md-paste.exe` from [Releases](https://github.com/tcneuen/md-paste/releases)
-   and run it. It is unsigned, so Windows SmartScreen may warn you.
+1. Download `md-paste-setup.exe` from [Releases](https://github.com/tcneuen/md-paste/releases)
+   and run it. It needs no admin rights. It is unsigned, so Windows SmartScreen
+   may warn you: choose **More info**, then **Run anyway**.
    An icon appears in the system tray.
 2. Copy some Markdown.
 3. Click where you want it and press **Ctrl+Alt+V**.
@@ -21,6 +22,9 @@ app you paste into may still apply its own fonts and spacing.
 
 Right-click the tray icon to convert without pasting, start at login, turn
 notifications on or off, open the settings, or quit.
+
+To upgrade, run the newer installer; your settings are kept. To remove md-paste,
+use **Settings > Apps > Installed apps** in Windows.
 
 ## Settings
 
@@ -61,4 +65,5 @@ From Linux, with `cargo-zigbuild` and the `x86_64-pc-windows-gnu` Rust target:
 ## Release
 
 Set `version` in `Cargo.toml`, commit, then push a matching tag such as `v0.1.0`.
-GitHub Actions tests, builds and publishes the exe as a pre-release.
+GitHub Actions tests the app and its installer, then publishes the installer as a
+pre-release. The installer script is `installer/md-paste.iss` (Inno Setup 6).
