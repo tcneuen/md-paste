@@ -1,0 +1,54 @@
+# md-paste
+
+A tray app that pastes the Markdown on your clipboard as rich text into Teams,
+Outlook, Gmail, Word, Google Docs and similar editors. Conversion is local;
+nothing leaves your machine.
+
+## Use
+
+1. Download `md-paste.exe` from [Releases](https://github.com/tcneuen/md-paste/releases)
+   and run it. It is unsigned, so Windows SmartScreen may warn you.
+   An icon appears in the system tray.
+2. Copy some Markdown.
+3. Click where you want it and press **Ctrl+Alt+V**.
+
+If the clipboard already holds rich text, it is pasted unchanged. After
+converting, the original Markdown stays available as the plain-text version.
+
+Right-click the tray icon to convert without pasting, start at login, open the
+settings, or quit.
+
+## Settings
+
+`%APPDATA%\md-paste\settings.txt`, also reachable from the tray menu. Restart
+md-paste after editing.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `hotkey` | `Ctrl+Alt+V` | Global shortcut. This overrides Paste Special in Word and Excel. |
+| `auto_paste` | `true` | `false` converts only; press Ctrl+V yourself. |
+
+## Known limits
+
+- Windows does not let a normal app send keystrokes to one running as
+  administrator. Press Ctrl+V yourself there.
+- Images are included only when they have a web address.
+- Single line breaks are kept, so hard-wrapped Markdown keeps its wrapping.
+- macOS and Linux: the code is structured for them, but the app only converts
+  there; automatic paste is not implemented.
+
+## Build
+
+On Windows, with [Rust](https://rustup.rs) installed:
+
+    cargo test
+    cargo build --release
+
+From Linux, with `cargo-zigbuild` and the `x86_64-pc-windows-gnu` Rust target:
+
+    cargo zigbuild --release --target x86_64-pc-windows-gnu
+
+## Release
+
+Set `version` in `Cargo.toml`, commit, then push a matching tag such as `v0.1.0`.
+GitHub Actions tests, builds and publishes the exe as a pre-release.
