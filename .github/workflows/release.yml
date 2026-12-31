@@ -35,8 +35,9 @@ jobs:
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" installer\md-paste.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item target\release\md-paste.exe dist\
       - name: Checksum
-        run: cd dist && sha256sum md-paste-setup.exe > md-paste-setup.exe.sha256
+        run: cd dist && for f in *.exe; do sha256sum "$f" > "$f.sha256"; done
       - name: Test the installer
         shell: pwsh
         run: ./installer/test.ps1

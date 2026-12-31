@@ -23,6 +23,15 @@ app you paste into may still apply its own fonts and spacing.
 Right-click the tray icon to convert without pasting, start at login, turn
 notifications on or off, open the settings, or quit.
 
+### Portable version
+
+Prefer not to install? Download `md-paste.exe` from the same page and run it from
+any folder. Settings are still stored in `%APPDATA%\md-paste`. If you turn on
+**Start at login**, keep the file where it is. Only one copy runs at a time, so
+quit the old one before starting a newer version.
+
+### Upgrade or remove
+
 To upgrade, run the newer installer; your settings are kept. To remove md-paste,
 use **Settings > Apps > Installed apps** in Windows.
 
@@ -65,5 +74,9 @@ From Linux, with `cargo-zigbuild` and the `x86_64-pc-windows-gnu` Rust target:
 ## Release
 
 Set `version` in `Cargo.toml`, commit, then push a matching tag such as `v0.1.0`.
-GitHub Actions tests the app and its installer, then publishes the installer as a
-pre-release. The installer script is `installer/md-paste.iss` (Inno Setup 6).
+GitHub Actions tests the app and its installer, then publishes the installer and
+the portable exe as a pre-release. The installer script is `installer/md-paste.iss` (Inno Setup 6).
+
+## License
+
+[MIT](LICENSE)
