@@ -1,7 +1,9 @@
 [package]
 name = "md-paste"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/tcneuen/md-paste"
 description = "Tray app that pastes clipboard Markdown as rich text"
 
 [dependencies]
