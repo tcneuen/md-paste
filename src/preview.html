@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-preview'; img-src https: http:">
+<title>md-paste preview</title>
+<style>
+  * { box-sizing: border-box }
+  html, body { height: 100%; margin: 0 }
+  body { display: grid; grid-template: auto 1fr / 1fr 1fr; background: #fff; color: #1f1f1f;
+         font: 14px "Segoe UI", system-ui, sans-serif }
+  label, h1 { margin: 0; padding: 10px 14px; font-size: 12px; font-weight: 600; color: #555;
+              background: #f5f5f5; border-bottom: 1px solid #ddd }
+  #source, #result { min-width: 0; min-height: 0; overflow: auto; padding: 14px }
+  #source { border: 0; resize: none; font: 13px/1.5 Consolas, monospace }
+  #source:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px }
+  label, #source { border-right: 1px solid #ddd }
+  #result { font-family: Aptos, Calibri, "Segoe UI", sans-serif; font-size: 15px;
+            overflow-wrap: anywhere }
+  #result img { max-width: 100% }
+  #result:empty::before { content: "The formatted result appears here."; color: #6b6b6b }
+</style>
+</head>
+<body>
+<label for="source">Markdown</label>
+<h1>What will be pasted</h1>
+<textarea id="source" spellcheck="false" autofocus placeholder="Paste or type Markdown here"></textarea>
+<div id="result" role="region" aria-label="What will be pasted"></div>
+<script nonce="preview">
+  const source = document.getElementById("source");
+  const result = document.getElementById("result");
+  source.addEventListener("input", () => window.ipc.postMessage(source.value));
+  // Called by the app with the HTML it would put on the clipboard.
+  window.show = html => { result.innerHTML = html };
+</script>
+</body>
+</html>

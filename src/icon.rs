@@ -12,8 +12,18 @@ const GLYPH: [&str; 7] = [
     "#...#...#..",
 ];
 
+const SIZE: usize = 32;
+
 pub fn tray_icon() -> Icon {
-    const SIZE: usize = 32;
+    Icon::from_rgba(pixels(), SIZE as u32, SIZE as u32).expect("icon size is fixed")
+}
+
+#[cfg(windows)]
+pub fn window_icon() -> winit::window::Icon {
+    winit::window::Icon::from_rgba(pixels(), SIZE as u32, SIZE as u32).expect("icon size is fixed")
+}
+
+fn pixels() -> Vec<u8> {
     let mut rgba = Vec::with_capacity(SIZE * SIZE * 4);
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -33,5 +43,5 @@ pub fn tray_icon() -> Icon {
             });
         }
     }
-    Icon::from_rgba(rgba, SIZE as u32, SIZE as u32).expect("icon size is fixed")
+    rgba
 }
