@@ -56,6 +56,8 @@ md-paste after editing.
   10 already include.
 - Blank lines become real empty lines, because Teams and Outlook ignore
   paragraph spacing.
+- Text that follows a nested list inside a list item is pasted as an indented
+  paragraph between two lists, because Teams discards it otherwise.
 - Single line breaks are kept, so hard-wrapped Markdown keeps its wrapping.
 - macOS and Linux: the code is structured for them, but the app only converts
   there; automatic paste is not implemented.
