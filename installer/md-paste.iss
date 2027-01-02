@@ -68,15 +68,19 @@ end;
   time, so a running one would stop the installed app from starting. }
 procedure StopPortable;
 var
-  Service, Found: Variant;
+  Locator, Service, Found, Process: Variant;
   I: Integer;
 begin
   try
-    Service := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\CIMV2');
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
     Found := Service.ExecQuery(
       'SELECT * FROM Win32_Process WHERE Name LIKE ''md-paste-%portable%.exe''');
     for I := 0 to Found.Count - 1 do
-      Found.ItemIndex(I).Terminate();
+    begin
+      Process := Found.ItemIndex(I);
+      Process.Terminate();
+    end;
   except
     Log('Could not look for portable copies: ' + GetExceptionMessage);
   end;
