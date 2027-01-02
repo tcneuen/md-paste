@@ -6,7 +6,7 @@ nothing leaves your machine.
 
 ## Use
 
-1. Download `md-paste-setup.exe` from [Releases](https://github.com/tcneuen/md-paste/releases)
+1. Download `md-paste-<version>-windows-x64-setup.exe` from [Releases](https://github.com/tcneuen/md-paste/releases)
    and run it. It needs no admin rights. It is unsigned, so Windows SmartScreen
    may warn you: choose **More info**, then **Run anyway**.
    An icon appears in the system tray.
@@ -25,7 +25,8 @@ notifications on or off, open the settings, or quit.
 
 ### Portable version
 
-Prefer not to install? Download `md-paste.exe` from the same page and run it from
+Prefer not to install? Download
+`md-paste-<version>-windows-x64-portable.exe` from the same page and run it from
 any folder. Settings are still stored in `%APPDATA%\md-paste`. If you turn on
 **Start at login**, keep the file where it is. Only one copy runs at a time, so
 quit the old one before starting a newer version.

@@ -1,7 +1,8 @@
 # Installs, upgrades and uninstalls md-paste, checking each step.
 # For CI: it changes the current user's md-paste installation.
 $ErrorActionPreference = 'Stop'
-$setup = Resolve-Path "$PSScriptRoot\..\dist\md-paste-setup.exe"
+$setup = (Get-Item "$PSScriptRoot\..\dist\md-paste-*-setup.exe").FullName
+$portable = (Get-Item "$PSScriptRoot\..\dist\md-paste-*-portable.exe").FullName
 $app = "$env:LOCALAPPDATA\Programs\md-paste"
 $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\md-paste.lnk"
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -20,7 +21,12 @@ function Running { @(Get-Process md-paste -ErrorAction SilentlyContinue).Count }
 
 $silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 
+$copy = Start-Process $portable -PassThru
+Start-Sleep 5
+Check 'portable copy runs' (-not $copy.HasExited)
+
 Invoke-Setup $setup $silent
+Check 'install stops the portable copy' ($copy.WaitForExit(5000))
 Check 'exe installed' (Test-Path "$app\md-paste.exe")
 Check 'Start menu entry' (Test-Path $link)
 Check 'starts at sign-in' ((Startup-Entry) -eq "`"$app\md-paste.exe`"")
